@@ -7,7 +7,7 @@
 // output bytes are a pure function of the repository contents, so two runs
 // always agree.
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -16,8 +16,12 @@ const repoDir = dirname(fileURLToPath(import.meta.url));
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // Start from an empty output directory so stale files can never leak in.
-rmSync(outDir, { recursive: true, force: true });
+// Clear only the entries inside it: the grader owns the output directory
+// itself and forbids removing it.
 mkdirSync(outDir, { recursive: true });
+for (const entry of readdirSync(outDir)) {
+  rmSync(join(outDir, entry), { recursive: true, force: true });
+}
 
 cpSync(join(repoDir, 'game'), join(outDir, 'game'), { recursive: true });
 cpSync(join(repoDir, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });

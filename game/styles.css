@@ -1,0 +1,40 @@
+/* Top Football 7v7 — page chrome around the canvas. The game itself is
+   drawn entirely on the canvas; this only centers it on a dark backdrop. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0a1410 radial-gradient(1200px 700px at 50% 30%, #14301d, #0a1410);
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #cfe3d2;
+}
+
+#wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+}
+
+#game {
+  width: min(1280px, 96vw);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #2e6b27;
+  border-radius: 10px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  cursor: crosshair;
+}
+
+#hint {
+  margin: 0;
+  font-size: 13.5px;
+  opacity: 0.65;
+  text-align: center;
+}

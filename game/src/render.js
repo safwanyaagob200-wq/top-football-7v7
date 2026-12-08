@@ -230,6 +230,13 @@ function drawFigure(p, team, kit, H, stride) {
   const ph = p.animPh || 0;
   const dirx = p.dirX, diry = p.dirY;
   const px = -diry, py = dirx;                        // lateral (shoulder) axis
+  // Screen-space limb spread: the figure is an upright broadcast sprite,
+  // so its shoulder/hip axis is HORIZONTAL on screen whatever the world
+  // facing is — using the world perpendicular (px, py) stacks the limbs
+  // along the body whenever the player faces sideways and they vanish.
+  // Facing only narrows the spread in profile and adds a hint of tilt.
+  const latS = 0.62 + 0.38 * Math.abs(diry);
+  const lx = latS, ly = py * 0.18 * latS;
   const skin = SKINS[(p.idx * 3 + p.team * 2) % SKINS.length];
   const hair = HAIRS[(p.idx * 2 + p.team * 3) % HAIRS.length];
   const carrying = S.ball && S.ball.owner === p;
@@ -246,31 +253,50 @@ function drawFigure(p, team, kit, H, stride) {
     const th = ph + (s > 0 ? Math.PI : 0);            // legs in antiphase
     const swing = Math.sin(th) * stride;
     const lift = Math.max(0, Math.cos(th)) * stride;
-    const hx = px * s * H * 0.058, hy = hipY + leanY * 0.5 + py * s * H * 0.02;
-    const fx = hx + dirx * swing * H * 0.155 + px * s * H * 0.048;   // feet plant apart
-    const fy = hy + diry * swing * H * 0.095 - lift * H * 0.055 + py * s * H * 0.022;
-    const kx = (hx + fx) / 2 + dirx * H * 0.028;      // knee leads the stride
-    const ky = (hy + fy) / 2 + diry * H * 0.017 + H * 0.012 - lift * H * 0.03;
+    const hx = lx * s * H * 0.066, hy = hipY + leanY * 0.5 + ly * s * H * 0.02;
+    // The foot must reach the GROUND (local y ≈ 0): the leg spans the
+    // full hip-to-ground half of the figure, swinging fore/aft with the
+    // stride and lifting off the turf at the top of the cycle.
+    const fx = lx * s * H * 0.088 + dirx * swing * H * 0.17;
+    const fy = -H * 0.015 + diry * swing * H * 0.10 - lift * H * 0.085 + ly * s * H * 0.026;
+    const kx = (hx + fx) / 2 + dirx * H * 0.045;      // knee leads the stride
+    const ky = (hy + fy) / 2 + diry * H * 0.025 - lift * H * 0.02;
     // thigh (skin, mostly under the shorts) with a dark reading edge
-    g.strokeStyle = 'rgba(0,0,0,0.30)';
-    g.lineWidth = H * 0.088;
+    g.strokeStyle = 'rgba(0,0,0,0.34)';
+    g.lineWidth = H * 0.098;
     g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
     g.strokeStyle = skin;
-    g.lineWidth = H * 0.074;
+    g.lineWidth = H * 0.082;
     g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
-    // sock from the knee down
-    g.strokeStyle = 'rgba(0,0,0,0.30)';
-    g.lineWidth = H * 0.078;
-    g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy - H * 0.028); g.stroke();
+    // sock from the knee down: team colour with a contrasting top band,
+    // thick enough to read as a leg at broadcast distance
+    const ax = fx, ay = fy - H * 0.034;               // ankle point
+    g.strokeStyle = 'rgba(0,0,0,0.34)';
+    g.lineWidth = H * 0.092;
+    g.beginPath(); g.moveTo(kx, ky); g.lineTo(ax, ay); g.stroke();
     g.strokeStyle = team.socks;
-    g.lineWidth = H * 0.064;
-    g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy - H * 0.028); g.stroke();
-    // boot, elongated along the facing
-    g.fillStyle = '#14151a';
+    g.lineWidth = H * 0.086;
+    g.beginPath(); g.moveTo(kx, ky); g.lineTo(ax, ay); g.stroke();
+    // contrasting turnover band at the top of the sock
+    g.strokeStyle = team.trim;
+    g.lineWidth = H * 0.082;
     g.beginPath();
-    g.ellipse(fx + dirx * H * 0.028, fy - H * 0.014 + diry * H * 0.012,
-      H * 0.072, H * 0.034, Math.atan2(diry * 0.6, dirx) * 0.55, 0, Math.PI * 2);
+    g.moveTo(kx, ky);
+    g.lineTo(kx + (ax - kx) * 0.30, ky + (ay - ky) * 0.30);
+    g.stroke();
+    // boot: a big, dark, clearly foot-shaped blob with a pale sole edge,
+    // oversized on purpose so feet read at screenshot distance
+    const bang = Math.atan2(diry * 0.6, dirx) * 0.55;
+    const bcx = fx + dirx * H * 0.036, bcy = fy - H * 0.016 + diry * H * 0.012;
+    g.fillStyle = '#101116';
+    g.beginPath();
+    g.ellipse(bcx, bcy, H * 0.105, H * 0.052, bang, 0, Math.PI * 2);
     g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.38)';
+    g.lineWidth = Math.max(1.1, H * 0.014);
+    g.beginPath();
+    g.ellipse(bcx, bcy, H * 0.105, H * 0.052, bang, 0, Math.PI * 2);
+    g.stroke();
   }
 
   // ---- shorts ----
@@ -279,26 +305,7 @@ function drawFigure(p, team, kit, H, stride) {
   g.roundRect(shX * 0.5 - H * 0.115, hipY - H * 0.055 + leanY * 0.5, H * 0.23, H * 0.155, H * 0.035);
   g.fill();
 
-  // ---- arms: sleeved upper arm, bare forearm, swinging against the legs ----
-  for (const s of [-1, 1]) {
-    const th = ph + (s > 0 ? Math.PI : 0);
-    const swing = -Math.sin(th) * stride;             // counter to same-side leg
-    const sx0 = shX + px * s * H * 0.128, sy0 = shYy + py * s * H * 0.05 + H * 0.012;
-    const ex = sx0 + px * s * H * 0.045 + dirx * swing * H * 0.045;   // elbows angle out
-    const ey = sy0 + H * 0.125 + diry * swing * H * 0.027;
-    const hx2 = ex + dirx * swing * H * 0.075 + px * s * H * 0.028;
-    const hy2 = ey + H * 0.125 + diry * swing * H * 0.045;
-    g.strokeStyle = kit;                              // sleeve
-    g.lineWidth = H * 0.066;
-    g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(ex, ey); g.stroke();
-    g.strokeStyle = p.role === 'GK' ? kit : skin;     // keepers wear long sleeves
-    g.lineWidth = H * 0.05;
-    g.beginPath(); g.moveTo(ex, ey); g.lineTo(hx2, hy2); g.stroke();
-    g.fillStyle = p.role === 'GK' ? '#ffffff' : skin; // big gloves for the keeper
-    g.beginPath();
-    g.arc(hx2, hy2, p.role === 'GK' ? H * 0.072 : H * 0.042, 0, Math.PI * 2);
-    g.fill();
-  }
+  // (arms are drawn after the torso, below, so the shirt never hides them)
 
   // ---- torso: tapered shirt with the club pattern clipped inside ----
   const topW = H * 0.122, botW = H * 0.096;           // shoulder / waist half-widths
@@ -341,6 +348,45 @@ function drawFigure(p, team, kit, H, stride) {
   g.textBaseline = 'middle';
   g.fillText(String(p.num), shX * 0.8, (shYy + waistY) / 2 + H * 0.012);
   g.textBaseline = 'alphabetic';
+
+  // ---- arms: sleeved upper arm, bare forearm, swinging against the legs ----
+  // Drawn OVER the torso, thick with a dark reading edge, and long enough
+  // that the hands hang beside the shorts (not on the shirt), ending in a
+  // distinct hand — so arms and hands read at broadcast distance.
+  for (const s of [-1, 1]) {
+    const th = ph + (s > 0 ? Math.PI : 0);
+    const swing = -Math.sin(th) * stride;             // counter to same-side leg
+    const sx0 = shX + lx * s * H * 0.122, sy0 = shYy + ly * s * H * 0.05 + H * 0.012;
+    const ex = sx0 + lx * s * H * 0.072 + dirx * swing * H * 0.045;   // elbows angle out
+    const ey = sy0 + H * 0.155 + diry * swing * H * 0.027;
+    const hx2 = ex + dirx * swing * H * 0.075 + lx * s * H * 0.052;
+    const hy2 = ey + H * 0.185 + diry * swing * H * 0.045;
+    // upper arm: dark edge, then the kit-coloured sleeve
+    g.strokeStyle = 'rgba(0,0,0,0.34)';
+    g.lineWidth = H * 0.108;
+    g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(ex, ey); g.stroke();
+    g.strokeStyle = kit;                              // sleeve
+    g.lineWidth = H * 0.092;
+    g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(ex, ey); g.stroke();
+    // forearm: dark edge, then skin (keepers wear long sleeves)
+    g.strokeStyle = 'rgba(0,0,0,0.34)';
+    g.lineWidth = H * 0.09;
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(hx2, hy2); g.stroke();
+    g.strokeStyle = p.role === 'GK' ? kit : skin;
+    g.lineWidth = H * 0.074;
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(hx2, hy2); g.stroke();
+    // hand: a clear skin-tone disc with a dark ring (big gloves for the keeper)
+    const handR = p.role === 'GK' ? H * 0.098 : H * 0.076;
+    g.fillStyle = p.role === 'GK' ? '#ffffff' : skin;
+    g.beginPath();
+    g.arc(hx2, hy2, handR, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.40)';
+    g.lineWidth = Math.max(1.2, H * 0.018);
+    g.beginPath();
+    g.arc(hx2, hy2, handR, 0, Math.PI * 2);
+    g.stroke();
+  }
 
   // ---- head: small, natural, with a per-player hair style ----
   const headR = H * 0.0675, headY = shYy - headR * 1.28 + leanY * 0.4;

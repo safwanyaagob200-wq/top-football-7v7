@@ -50,7 +50,8 @@ export function applyScene(name) {
     place(playerAt(1, 4), 605, 330, -1, 0);
     place(playerAt(1, 3), 615, 250, -1, 0.2);
     place(playerAt(1, 5), 640, 200, -1, 0.3);
-    broadcastCam();                     // full-pitch broadcast framing
+    // Close tracking camera: ~60% of the pitch width, on the carrier.
+    S.camera.x = 498; S.camera.y = 306; S.camera.zoom = VIEW_W / 615;
   } else if (name === 'attack') {
     baseScene([1, 0], 67 * 60 + 12);
     // A Striker breaks into the Waves box, support either side.
@@ -65,7 +66,8 @@ export function applyScene(name) {
     place(playerAt(1, 2), 920, 232, -1, 0.2);
     place(playerAt(1, 3), 822, 478, -1, -0.3);
     place(playerAt(1, 0), 972, 318, -1, 0);
-    broadcastCam();                     // full-pitch broadcast framing
+    // Tight final-third camera: carrier big in frame, goal in shot.
+    S.camera.x = 800; S.camera.y = 302; S.camera.zoom = VIEW_W / 600;
   } else if (name === 'goal') {
     baseScene([2, 0], 67 * 60 + 14);
     S.phase = 'goal';
@@ -89,7 +91,7 @@ export function applyScene(name) {
     S.bannerT = 3.2;
     S.msg = 'ADAM SERHAN · SAHARA STRIKERS';
     S.msgT = 3.2;
-    S.camera.x = 715; S.camera.y = 310; S.camera.zoom = 1.15;   // closer on the celebration
+    S.camera.x = 740; S.camera.y = 312; S.camera.zoom = 1.5;   // closer on the celebration
   } else if (name === 'fulltime') {
     baseScene([2, 1], 90 * 60);
     S.phase = 'fulltime';

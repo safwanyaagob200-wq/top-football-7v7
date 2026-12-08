@@ -1,12 +1,14 @@
 // Top Football 7v7 — rendering: broadcast camera, stadium, players, ball.
-// The camera frames the WHOLE pitch inside its stadium bowl like a TV
-// broadcast, drifting a little toward the ball and breathing in when an
-// attack reaches the final third. The stadium is pre-rendered in layers
-// (see pitch.js); the frame loop only blits them and draws the figures.
-// Particles come from a fixed pool — nothing is allocated per frame.
+// A wide shot frames the whole stadium bowl for the menus; in play a
+// tracking broadcast camera sits close on the ball like TV coverage, and
+// the radar minimap carries the full-pitch picture. The stadium is
+// pre-rendered in layers (see pitch.js); the frame loop only blits them
+// and draws the figures. Particles come from a fixed pool — nothing is
+// allocated per frame.
 
 import {
-  PITCH_W, PITCH_H, TEAMS, WEATHERS, VIEW_W, VIEW_H,
+  PITCH_W, PITCH_H, TEAMS, WEATHERS, VIEW_W, VIEW_H, FIGURE_H,
+  CAM_VIEW_WIDE, CAM_VIEW_PLAY, CAM_VIEW_TIGHT,
   WORLD_X, WORLD_Y, WORLD_W, WORLD_H, clamp, lerp,
 } from './config.js';
 import { S } from './state.js';
@@ -62,28 +64,39 @@ const RAIN_N = 110;
 const drops = [];
 for (let i = 0; i < RAIN_N; i++) drops.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 620 + Math.random() * 260 });
 
-// ---- camera: one broadcast frame for the whole bowl ----
+// ---- camera: wide for menus, a tracking broadcast camera in play ----
+// In play the camera sits close on the ball — roughly 60% of the pitch
+// width fills the screen — panning smoothly with a touch of lead into
+// the ball's motion, tightening in the final third, opening out at
+// kickoff, and clamping to the bowl so a goal stays framed whenever
+// the ball is near it. The radar minimap carries the full-pitch picture.
 
 const FIT_ZOOM = Math.min(VIEW_W / WORLD_W, VIEW_H / WORLD_H);
+const ZOOM_GOAL = 1.55;                  // celebration close-up
 
 function updateCamera(dt) {
   const c = S.camera, b = S.ball;
   if (S.frozen) return;             // staged scenes keep their framing
   let tz = FIT_ZOOM;
   let tcx = WORLD_X + WORLD_W / 2, tcy = WORLD_Y + WORLD_H / 2;
-  if (S.phase === 'play' || S.phase === 'setpiece') {
-    const inFinal = b.x > PITCH_W * 0.7 || b.x < PITCH_W * 0.3;
-    tz = FIT_ZOOM * (inFinal ? 1.07 : 1.02);
-    tcx = WORLD_X + WORLD_W / 2 + (b.x - PITCH_W / 2) * 0.14;
-    tcy = WORLD_Y + WORLD_H / 2 + (b.y - PITCH_H / 2) * 0.14;
+  if (S.phase === 'kickoff') {
+    tz = VIEW_W / CAM_VIEW_WIDE;
+    tcx = b.x; tcy = b.y;
+  } else if (S.phase === 'play' || S.phase === 'setpiece') {
+    const inFinal = b.x > PITCH_W - 320 || b.x < 320;
+    tz = VIEW_W / (inFinal ? CAM_VIEW_TIGHT : CAM_VIEW_PLAY);
+    // Lead the ball a little into its motion, and ahead of the carrier.
+    let leadX = clamp(b.vx * 0.16, -64, 64);
+    if (b.owner) leadX += b.owner.dirX * 26;
+    tcx = b.x + leadX;
+    tcy = b.y + clamp(b.vy * 0.10, -34, 34);
   } else if (S.phase === 'goal') {
-    tz = FIT_ZOOM * 1.05;
-    tcx = WORLD_X + WORLD_W / 2 + (b.x - PITCH_W / 2) * 0.2;
-    tcy = WORLD_Y + WORLD_H / 2;
+    tz = ZOOM_GOAL;
+    tcx = b.x; tcy = b.y;
   }
-  c.zoom = lerp(c.zoom, tz, 1 - Math.exp(-2.4 * dt));
+  c.zoom = lerp(c.zoom, tz, 1 - Math.exp(-2.3 * dt));
   const vw = VIEW_W / c.zoom, vh = VIEW_H / c.zoom;
-  const lag = 1 - Math.exp(-5.2 * dt);
+  const lag = 1 - Math.exp(-4.6 * dt);
   c.x = lerp(c.x, clamp(tcx, WORLD_X + vw / 2, WORLD_X + WORLD_W - vw / 2), lag);
   c.y = lerp(c.y, clamp(tcy, WORLD_Y + vh / 2, WORLD_Y + WORLD_H - vh / 2), lag);
   if (c.shake > 0.1) c.shake *= Math.exp(-5 * dt); else c.shake = 0;
@@ -143,10 +156,13 @@ export function drawFrame(dt) {
   drawHUD(g);
 }
 
-// ---- players as little broadcast figures ----
+// ---- players as broadcast figures with real human proportions ----
+// Roughly seven and a half heads tall: a small head, an athletic torso
+// in the club shirt, shorts, long legs with knee socks and boots. No
+// chibi proportions — the figures are drawn like little footballers.
 
-const SKINS = ['#e8b08a', '#c68863', '#8a5a3b', '#f0c8a0'];
-const HAIRS = ['#241708', '#0d0d0f', '#4a2f16', '#b98a1e', '#30303a'];
+const SKINS = ['#f2c9a4', '#e8b08a', '#d69a68', '#b57a4a', '#8a5a3b', '#5f3d24'];
+const HAIRS = ['#241708', '#0d0d0f', '#4a2f16', '#6b4423', '#b98a1e', '#8f8f96', '#30303a'];
 
 function drawPlayer(p) {
   const x = worldToScreenX(p.x), y = worldToScreenY(p.y);
@@ -156,15 +172,15 @@ function drawPlayer(p) {
   const speed = Math.hypot(p.vx, p.vy);
   const stride = clamp(speed / 175, 0, 1);
   p.animPh = (p.animPh || 0) + frameDt * (3 + 13 * stride);
-  const H = 53 * z;                                   // figure height, px
+  const H = FIGURE_H * z;                             // figure height, px
   const bounce = p.celebrateT > 0
     ? Math.abs(Math.sin(animT * 10 + p.idx * 1.3)) * H * 0.10
-    : Math.abs(Math.sin(p.animPh)) * H * 0.03 * stride;
+    : Math.abs(Math.sin(p.animPh)) * H * 0.022 * stride;
 
   // Soft shadow at the feet.
   g.fillStyle = 'rgba(0,0,0,0.30)';
   g.beginPath();
-  g.ellipse(x, y + 2, H * 0.30, H * 0.105, 0, 0, Math.PI * 2);
+  g.ellipse(x, y + 2, H * 0.25, H * 0.09, 0, 0, Math.PI * 2);
   g.fill();
 
   g.save();
@@ -190,7 +206,7 @@ function drawPlayer(p) {
     g.strokeStyle = 'rgba(255,59,48,0.55)';
     g.lineWidth = 2;
     g.beginPath();
-    g.ellipse(x, y + 2, H * 0.34, H * 0.13, 0, 0, Math.PI * 2);
+    g.ellipse(x, y + 2, H * 0.29, H * 0.11, 0, 0, Math.PI * 2);
     g.stroke();
   }
   // A white marker floats over the AI carrier so attacks read clearly.
@@ -207,96 +223,155 @@ function drawPlayer(p) {
 }
 
 // One player figure in local space: feet at (0,0), head toward -y.
+// Proportions follow a real athlete (~7.5 heads): head diameter 0.135H,
+// shoulders 0.26H wide, legs half the figure. The facing foreshortens
+// the y axis (0.6), so strides and leans read shorter vertically.
 function drawFigure(p, team, kit, H, stride) {
-  const sw = Math.sin(p.animPh || 0) * stride;        // leg swing, -1..1
+  const ph = p.animPh || 0;
   const dirx = p.dirX, diry = p.dirY;
-  const hipY = -H * 0.42, shY = -H * 0.86;
-  const lean = dirx * H * 0.035;
-  const skin = SKINS[(p.idx * 2 + p.team) % SKINS.length];
-  const hair = HAIRS[(p.idx + p.team * 3) % HAIRS.length];
+  const px = -diry, py = dirx;                        // lateral (shoulder) axis
+  const skin = SKINS[(p.idx * 3 + p.team * 2) % SKINS.length];
+  const hair = HAIRS[(p.idx * 2 + p.team * 3) % HAIRS.length];
+  const carrying = S.ball && S.ball.owner === p;
+  const leanF = 0.045 + (carrying ? 0.035 : 0);       // forward lean along facing
+  const leanX = dirx * H * leanF, leanY = diry * H * leanF * 0.6;
 
-  // Legs: socks swinging along the facing, with a little lift mid-stride.
-  // A dark under-stroke keeps the legs readable against the grass.
+  const shY = -H * 0.845;                             // shoulder line
+  const hipY = -H * 0.50;                             // hip line
+  const shX = leanX, shYy = shY + leanY;              // shoulder centre
+
+  // ---- legs: thigh, knee, sock, boot, on a two-beat run cycle ----
   g.lineCap = 'round';
   for (const s of [-1, 1]) {
-    const f = sw * s;
-    const hx = lean * 0.3 - diry * s * H * 0.085;
-    const fx = dirx * f * H * 0.15 - diry * s * H * 0.09;
-    const fy = diry * f * H * 0.06 - Math.max(0, Math.cos(p.animPh || 0) * s) * H * 0.045 * stride;
-    g.strokeStyle = 'rgba(0,0,0,0.35)';
-    g.lineWidth = H * 0.125;
-    g.beginPath();
-    g.moveTo(hx, hipY);
-    g.lineTo(fx, fy - H * 0.03);
-    g.stroke();
+    const th = ph + (s > 0 ? Math.PI : 0);            // legs in antiphase
+    const swing = Math.sin(th) * stride;
+    const lift = Math.max(0, Math.cos(th)) * stride;
+    const hx = px * s * H * 0.058, hy = hipY + leanY * 0.5 + py * s * H * 0.02;
+    const fx = hx + dirx * swing * H * 0.155 + px * s * H * 0.048;   // feet plant apart
+    const fy = hy + diry * swing * H * 0.095 - lift * H * 0.055 + py * s * H * 0.022;
+    const kx = (hx + fx) / 2 + dirx * H * 0.028;      // knee leads the stride
+    const ky = (hy + fy) / 2 + diry * H * 0.017 + H * 0.012 - lift * H * 0.03;
+    // thigh (skin, mostly under the shorts) with a dark reading edge
+    g.strokeStyle = 'rgba(0,0,0,0.30)';
+    g.lineWidth = H * 0.088;
+    g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
+    g.strokeStyle = skin;
+    g.lineWidth = H * 0.074;
+    g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
+    // sock from the knee down
+    g.strokeStyle = 'rgba(0,0,0,0.30)';
+    g.lineWidth = H * 0.078;
+    g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy - H * 0.028); g.stroke();
     g.strokeStyle = team.socks;
-    g.lineWidth = H * 0.10;
+    g.lineWidth = H * 0.064;
+    g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy - H * 0.028); g.stroke();
+    // boot, elongated along the facing
+    g.fillStyle = '#14151a';
     g.beginPath();
-    g.moveTo(hx, hipY);
-    g.lineTo(fx, fy - H * 0.03);
-    g.stroke();
-    g.fillStyle = '#14151a';                          // boot
-    g.beginPath();
-    g.ellipse(fx + dirx * H * 0.02, fy - H * 0.015, H * 0.075, H * 0.038, 0, 0, Math.PI * 2);
+    g.ellipse(fx + dirx * H * 0.028, fy - H * 0.014 + diry * H * 0.012,
+      H * 0.072, H * 0.034, Math.atan2(diry * 0.6, dirx) * 0.55, 0, Math.PI * 2);
     g.fill();
   }
-  // Shorts.
+
+  // ---- shorts ----
   g.fillStyle = team.shorts;
   g.beginPath();
-  g.roundRect(lean * 0.45 - H * 0.17, hipY - H * 0.045, H * 0.34, H * 0.18, H * 0.04);
+  g.roundRect(shX * 0.5 - H * 0.115, hipY - H * 0.055 + leanY * 0.5, H * 0.23, H * 0.155, H * 0.035);
   g.fill();
-  // Torso in the kit, with the club band clipped across it.
+
+  // ---- arms: sleeved upper arm, bare forearm, swinging against the legs ----
+  for (const s of [-1, 1]) {
+    const th = ph + (s > 0 ? Math.PI : 0);
+    const swing = -Math.sin(th) * stride;             // counter to same-side leg
+    const sx0 = shX + px * s * H * 0.128, sy0 = shYy + py * s * H * 0.05 + H * 0.012;
+    const ex = sx0 + px * s * H * 0.045 + dirx * swing * H * 0.045;   // elbows angle out
+    const ey = sy0 + H * 0.125 + diry * swing * H * 0.027;
+    const hx2 = ex + dirx * swing * H * 0.075 + px * s * H * 0.028;
+    const hy2 = ey + H * 0.125 + diry * swing * H * 0.045;
+    g.strokeStyle = kit;                              // sleeve
+    g.lineWidth = H * 0.066;
+    g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(ex, ey); g.stroke();
+    g.strokeStyle = p.role === 'GK' ? kit : skin;     // keepers wear long sleeves
+    g.lineWidth = H * 0.05;
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(hx2, hy2); g.stroke();
+    g.fillStyle = p.role === 'GK' ? '#ffffff' : skin; // big gloves for the keeper
+    g.beginPath();
+    g.arc(hx2, hy2, p.role === 'GK' ? H * 0.072 : H * 0.042, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // ---- torso: tapered shirt with the club pattern clipped inside ----
+  const topW = H * 0.122, botW = H * 0.096;           // shoulder / waist half-widths
+  const waistY = hipY + H * 0.04 + leanY * 0.55;
   g.save();
   g.beginPath();
-  g.roundRect(lean - H * 0.185, shY, H * 0.37, hipY - shY + H * 0.07, H * 0.07);
+  g.moveTo(shX - topW, shYy);
+  g.lineTo(shX + topW, shYy);
+  g.lineTo(shX * 0.55 + botW, waistY);
+  g.lineTo(shX * 0.55 - botW, waistY);
+  g.closePath();
   g.fillStyle = kit;
   g.fill();
   g.clip();
-  g.fillStyle = team.trim;
-  if (p.team === 0) {                                 // gold: two black bands
-    g.fillRect(lean - H * 0.19, shY + H * 0.10, H * 0.38, H * 0.065);
-    g.fillRect(lean - H * 0.19, shY + H * 0.245, H * 0.38, H * 0.065);
-  } else {                                            // teal: one white band
-    g.fillRect(lean - H * 0.19, hipY - H * 0.045, H * 0.38, H * 0.075);
+  if (p.team === 0) {                                 // Strikers: black stripes on gold
+    g.fillStyle = team.trim;
+    for (const off of [-0.088, 0, 0.088]) {
+      g.fillRect(shX + off * H - H * 0.026, shYy - H * 0.02, H * 0.052, H * 0.42);
+    }
+  } else {                                            // Waves: white trim on teal
+    g.fillStyle = team.trim;
+    g.fillRect(shX - topW - H * 0.01, waistY - H * 0.052, H * 0.30, H * 0.045);   // hem band
+    g.fillRect(shX - topW + H * 0.006, shYy, H * 0.02, H * 0.40);                // side trims
+    g.fillRect(shX + topW - H * 0.026, shYy, H * 0.02, H * 0.40);
   }
   g.restore();
   g.strokeStyle = 'rgba(0,0,0,0.30)';
   g.lineWidth = 1.2;
   g.beginPath();
-  g.roundRect(lean - H * 0.185, shY, H * 0.37, hipY - shY + H * 0.07, H * 0.07);
+  g.moveTo(shX - topW, shYy);
+  g.lineTo(shX + topW, shYy);
+  g.lineTo(shX * 0.55 + botW, waistY);
+  g.lineTo(shX * 0.55 - botW, waistY);
+  g.closePath();
   g.stroke();
-  // Squad number on the shirt.
+  // Squad number on the shirt back.
   g.fillStyle = p.team === 0 ? '#17130a' : '#ffffff';
-  g.font = `900 ${H * 0.20}px system-ui, sans-serif`;
+  g.font = `900 ${H * 0.165}px system-ui, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(String(p.num), lean, (shY + hipY) / 2 + H * 0.03);
+  g.fillText(String(p.num), shX * 0.8, (shYy + waistY) / 2 + H * 0.012);
   g.textBaseline = 'alphabetic';
-  // Arms, swinging against the legs; gloves for the keeper.
-  for (const s of [-1, 1]) {
-    const hx = lean + s * H * 0.20;
-    const hy = hipY + H * 0.03 - sw * s * H * 0.05 * stride;
-    g.strokeStyle = kit;
-    g.lineWidth = H * 0.075;
-    g.beginPath();
-    g.moveTo(lean + s * H * 0.17, shY + H * 0.05);
-    g.lineTo(hx, hy);
-    g.stroke();
-    g.fillStyle = p.role === 'GK' ? '#ffffff' : skin;
-    g.beginPath();
-    g.arc(hx, hy, p.role === 'GK' ? H * 0.06 : H * 0.045, 0, Math.PI * 2);
-    g.fill();
-  }
-  // Head: hair crescent behind, face in front, both nudged by the facing.
-  const headR = H * 0.10, headY = shY - headR * 0.92;
+
+  // ---- head: small, natural, with a per-player hair style ----
+  const headR = H * 0.0675, headY = shYy - headR * 1.28 + leanY * 0.4;
+  const headX = shX + dirx * H * 0.012;
+  const style = (p.idx + p.team) % 3;
+  const bx = headX - dirx * H * 0.02, by = headY - diry * H * 0.012 - H * 0.006;  // hair sits back/up
   g.fillStyle = hair;
-  g.beginPath();
-  g.arc(lean - dirx * H * 0.02, headY - H * 0.012, headR * 1.04, 0, Math.PI * 2);
-  g.fill();
+  if (style === 0) {                                  // short crop
+    g.beginPath(); g.arc(bx, by, headR * 1.05, 0, Math.PI * 2); g.fill();
+  } else if (style === 1) {                           // long, tied back
+    g.beginPath(); g.arc(bx, by, headR * 1.22, 0, Math.PI * 2); g.fill();
+    g.beginPath();
+    g.arc(headX - dirx * H * 0.075, headY - diry * H * 0.045 + H * 0.03, headR * 0.42, 0, Math.PI * 2);
+    g.fill();
+  } else {                                            // bald: no crown hair at all
+    // (the back crescent is added after the face, below)
+  }
   g.fillStyle = skin;
   g.beginPath();
-  g.arc(lean + dirx * H * 0.025, headY + diry * H * 0.01, headR, 0, Math.PI * 2);
+  g.arc(headX + dirx * H * 0.022, headY + diry * H * 0.01 + H * 0.014 + (carrying ? H * 0.008 : 0), headR, 0, Math.PI * 2);
   g.fill();
+  if (style === 2) {                                  // bald: only a back crescent of hair
+    g.fillStyle = hair;
+    g.beginPath();
+    g.arc(bx - dirx * H * 0.012, by - H * 0.004, headR * 1.02, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = skin;
+    g.beginPath();
+    g.arc(headX + dirx * H * 0.03, headY + diry * H * 0.012, headR * 0.94, 0, Math.PI * 2);
+    g.fill();
+  }
 }
 
 function drawBall() {

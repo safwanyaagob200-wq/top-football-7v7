@@ -30,6 +30,7 @@ export const WORLD_H = 864;             // 172 above the pitch, 72 below
 
 // ---- players & ball ----
 export const PLAYER_R = 13;
+export const FIGURE_H = 40;              // drawn figure height, world units
 export const BALL_R = 7;
 export const WALK_SPEED = 148;          // units per second, regular AI pace
 export const HUMAN_SPEED = 176;
@@ -40,6 +41,14 @@ export const PASS_SPEED = 540;
 export const SHOT_MIN = 600;
 export const SHOT_MAX = 1060;
 export const MAX_CHARGE = 0.9;          // seconds to a full-power shot
+
+// ---- camera framing: how many world units span the screen width ----
+// The wide shot frames the whole bowl (title, full time). In play the
+// broadcast camera tracks the ball much closer — about 60% of the pitch
+// width — tightening in the final third and opening out at kickoff.
+export const CAM_VIEW_WIDE = 735;        // kickoff: a little more context
+export const CAM_VIEW_PLAY = 640;        // open play
+export const CAM_VIEW_TIGHT = 565;       // attacks in the final third
 
 // ---- match ----
 export const MATCH_LENGTHS = [3, 5, 7]; // minutes, selectable on the title screen

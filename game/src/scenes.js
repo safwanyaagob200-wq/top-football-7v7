@@ -4,8 +4,19 @@
 // the maker's screenshots are honest renders of the game's own code and
 // the play-test driver can assert against a known position.
 
-import { PITCH_W, PITCH_H } from './config.js';
+import { PITCH_W, PITCH_H, VIEW_W, VIEW_H, WORLD_X, WORLD_Y, WORLD_W, WORLD_H } from './config.js';
 import { S, resetState, playerAt } from './state.js';
+
+// The broadcast fit: the whole stadium bowl in one 16:9 frame.
+const FIT = Math.min(VIEW_W / WORLD_W, VIEW_H / WORLD_H);
+
+function broadcastCam() {
+  // Centre on the BOWL (asymmetric: deep stand above, thin strip below),
+  // not on the pitch, so roof and banner stay in frame.
+  S.camera.x = WORLD_X + WORLD_W / 2;
+  S.camera.y = WORLD_Y + WORLD_H / 2;
+  S.camera.zoom = FIT;
+}
 
 function place(p, x, y, dirX = 0, dirY = 0) {
   p.x = x; p.y = y; p.vx = 0; p.vy = 0;
@@ -39,6 +50,7 @@ export function applyScene(name) {
     place(playerAt(1, 4), 605, 330, -1, 0);
     place(playerAt(1, 3), 615, 250, -1, 0.2);
     place(playerAt(1, 5), 640, 200, -1, 0.3);
+    broadcastCam();                     // full-pitch broadcast framing
   } else if (name === 'attack') {
     baseScene([1, 0], 67 * 60 + 12);
     // A Striker breaks into the Waves box, support either side.
@@ -53,7 +65,7 @@ export function applyScene(name) {
     place(playerAt(1, 2), 920, 232, -1, 0.2);
     place(playerAt(1, 3), 822, 478, -1, -0.3);
     place(playerAt(1, 0), 972, 318, -1, 0);
-    S.camera.x = 800; S.camera.y = 310; S.camera.zoom = 1.7;   // frame the box
+    broadcastCam();                     // full-pitch broadcast framing
   } else if (name === 'goal') {
     baseScene([2, 0], 67 * 60 + 14);
     S.phase = 'goal';
@@ -77,10 +89,11 @@ export function applyScene(name) {
     S.bannerT = 3.2;
     S.msg = 'ADAM SERHAN · SAHARA STRIKERS';
     S.msgT = 3.2;
-    S.camera.x = 830; S.camera.y = 310;
+    S.camera.x = 715; S.camera.y = 310; S.camera.zoom = 1.15;   // closer on the celebration
   } else if (name === 'fulltime') {
     baseScene([2, 1], 90 * 60);
     S.phase = 'fulltime';
+    broadcastCam();
     S.winner = 0;
     S.bannerT = 0;
     S.stats[0].possession = 2820; S.stats[1].possession = 2580;

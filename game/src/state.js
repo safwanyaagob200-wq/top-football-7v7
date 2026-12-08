@@ -30,7 +30,7 @@ export const S = {
   bannerT: 0,
   phaseT: 0,               // seconds spent in the current phase
   kickoffTeam: TEAM_HOME,
-  camera: { x: PITCH_W / 2, y: PITCH_H / 2, zoom: 1.62, shake: 0 },
+  camera: { x: PITCH_W / 2, y: PITCH_H / 2, zoom: 0.84, shake: 0 },
   rng: makeRng(20261208),
   msg: '',                 // small event line (Corner, Throw-in, ...)
   msgT: 0,

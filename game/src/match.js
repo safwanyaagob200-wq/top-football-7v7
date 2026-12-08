@@ -7,7 +7,7 @@
 import {
   PITCH_W, PITCH_H, GOAL_WIDTH, TEAM_HOME, clamp,
 } from './config.js';
-import { S, playerAt, attackDir, resetState } from './state.js';
+import { S, playerAt, attackDir, goalX, resetState } from './state.js';
 import { updateBall, tryPickups, nearestPlayer, kickBall } from './ball.js';
 import { updateAI } from './ai.js';
 import {

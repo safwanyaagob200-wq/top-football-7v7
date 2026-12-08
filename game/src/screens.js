@@ -4,6 +4,7 @@
 
 import { TEAMS, WEATHERS, MATCH_LENGTHS, VIEW_W, VIEW_H } from './config.js';
 import { S } from './state.js';
+import { drawShield } from './hud.js';
 
 let buttons = [];
 let actions = null;   // {start, resume, restart, quitToTitle, playAgain}
@@ -56,6 +57,16 @@ function panel(g, w, h) {
   g.strokeStyle = 'rgba(255,217,77,0.5)';
   g.lineWidth = 2;
   g.stroke();
+  // A gold broadcast rule across the top of the panel.
+  g.save();
+  g.beginPath(); g.roundRect(x, y, w, h, 16); g.clip();
+  const grad = g.createLinearGradient(x, 0, x + w, 0);
+  grad.addColorStop(0, '#f2b21b');
+  grad.addColorStop(0.5, '#ffd94d');
+  grad.addColorStop(1, '#0fa3a8');
+  g.fillStyle = grad;
+  g.fillRect(x, y, w, 5);
+  g.restore();
   return { x, y };
 }
 
@@ -70,16 +81,17 @@ export function drawTitle(g) {
   g.font = '900 30px system-ui, sans-serif';
   g.fillText('7  v  7', VIEW_W / 2, y + 124);
 
-  // Team cards
+  // Team cards, each with its shield crest.
   for (const t of [0, 1]) {
     const cx = x + 70 + t * 320, cy = y + 148;
     g.fillStyle = TEAMS[t].kit;
     g.beginPath(); g.roundRect(cx, cy, 300, 56, 10); g.fill();
     g.fillStyle = TEAMS[t].trim;
     g.fillRect(cx, cy + 40, 300, 8);
+    drawShield(g, cx + 38, cy + 26, 38, 46, t);
     g.fillStyle = t === 0 ? '#17130a' : '#ffffff';
     g.font = 'bold 21px system-ui, sans-serif';
-    g.fillText(TEAMS[t].name.toUpperCase(), cx + 150, cy + 27);
+    g.fillText(TEAMS[t].name.toUpperCase(), cx + 172, cy + 27);
   }
   g.beginPath();
   g.arc(VIEW_W / 2, y + 176, 21, 0, Math.PI * 2);
@@ -142,6 +154,8 @@ export function drawFulltime(g) {
   g.fillStyle = '#fff';
   g.font = '900 64px system-ui, sans-serif';
   g.fillText(`${S.score[0]} - ${S.score[1]}`, VIEW_W / 2, y + 148);
+  drawShield(g, VIEW_W / 2 - 178, y + 122, 46, 56, 0);
+  drawShield(g, VIEW_W / 2 + 178, y + 122, 46, 56, 1);
   g.font = 'bold 22px system-ui, sans-serif';
   g.fillStyle = S.winner === -1 ? '#ffffff' : TEAMS[S.winner].kit;
   g.fillText(

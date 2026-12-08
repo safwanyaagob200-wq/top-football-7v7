@@ -19,6 +19,15 @@ export const CENTER_R = 82;             // centre circle radius
 export const CORNER_R = 14;             // corner arc radius
 export const PEN_R = 62;                // penalty spot distance from the line
 
+// ---- broadcast world: the stadium bowl around the pitch ----
+// World coordinates keep the pitch at (0,0)-(PITCH_W,PITCH_H); the bowl
+// extends beyond it on every side. The whole rectangle is exactly 16:9 so
+// the broadcast camera can frame pitch + stadium in a single shot.
+export const WORLD_X = -268;            // left edge of the bowl
+export const WORLD_Y = -172;            // top edge of the bowl
+export const WORLD_W = 1536;            // 268 of apron/stands on each side
+export const WORLD_H = 864;             // 172 above the pitch, 72 below
+
 // ---- players & ball ----
 export const PLAYER_R = 13;
 export const BALL_R = 7;
